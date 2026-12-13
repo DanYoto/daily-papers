@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily AI Papers</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1c2026; --muted: #6a7380; --faint: #98a1ad;
+    --border: #e2e5ea; --hover: #f0f2f5;
+    --accent: #2f5fd0; --accent-soft: #e9effc;
+    /* One hue per group of sections: the problem, the idea, the test of it, what comes next. */
+    --problem: #5b6472; --idea: #2f5fd0; --proof: #18794e; --next: #7a4fc4;
+    --warn: #a15c00; --warn-soft: #fdf1dc;
+    --pick: #b4540a; --pick-soft: #fff1e2;
+    --shadow: 0 1px 2px rgba(20, 28, 40, .05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1116; --card: #171b22; --text: #e4e7eb; --muted: #9aa3af; --faint: #6f7884;
+      --border: #272d36; --hover: #1e242d;
+      --accent: #84a9ff; --accent-soft: #1b2942;
+      --problem: #a3acb8; --idea: #84a9ff; --proof: #58c492; --next: #b697f5;
+      --warn: #e7b05c; --warn-soft: #33270f;
+      --pick: #f0a765; --pick-soft: #33220f;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text); line-height: 1.65;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Header: the title and the date, always in reach. */
+  header {
+    position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
+  }
+  .bar { max-width: 860px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; margin-right: auto; letter-spacing: -.01em; }
+  .dates { display: flex; gap: 6px; align-items: center; }
+  .dates button, .dates input, .control {
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 14px;
+  }
+  .dates button:hover:not(:disabled), .control:hover { background: var(--hover); }
+  .dates button:disabled { opacity: .35; cursor: default; }
+
+  main { max-width: 860px; margin: 0 auto; padding: 16px 16px 72px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+  .label { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
+
+  /* The day's overview. */
+  .overview { padding: 14px 18px 16px; margin-bottom: 14px; }
+  .overview .label { color: var(--accent); margin: 10px 0 4px; }
+  .overview .label:first-child { margin-top: 0; }
+  .picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .pick-card { display: block; width: 100%; text-align: left; background: var(--pick-soft); border: 1px solid transparent; border-radius: 10px; padding: 8px 12px; }
+  .pick-card:hover { border-color: var(--pick); }
+  .pick-title { font-weight: 600; font-size: 15px; }
+  .pick-title::before { content: "★ "; color: var(--pick); }
+  .pick-reason { font-size: 14px; color: var(--muted); }
+
+  /* Filters. */
+  .filters { padding: 12px 16px; margin-bottom: 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .search { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; font-size: 15px; }
+  .search::placeholder { color: var(--faint); }
+  .row { display: flex; gap: 10px; align-items: baseline; min-width: 0; }
+  .row .label { flex: none; width: 2.6em; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+  .chip { background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 2px 11px; font-size: 13px; white-space: nowrap; }
+  .chip:hover { border-color: var(--accent); }
+  .chip .n { color: var(--faint); margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip[aria-pressed="true"] .n { color: rgba(255, 255, 255, .75); }
+  @media (prefers-color-scheme: dark) { .chip[aria-pressed="true"] { color: #0e1116; } .chip[aria-pressed="true"] .n { color: rgba(14, 17, 22, .65); } }
+
+  .status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 2px 10px; font-size: 14px; color: var(--muted); }
+  .status .count { margin-right: auto; }
+  .status .control { font-size: 13px; padding: 4px 10px; }
+  .link { background: none; border: none; padding: 0; color: var(--accent); text-decoration: underline; }
+
+  .notice { color: var(--muted); padding: 28px 4px; text-align: center; }
+
+  /* A paper. */
+  .paper { margin-bottom: 10px; overflow: hidden; }
+  .paper.is-pick { border-color: color-mix(in srgb, var(--pick) 45%, var(--border)); }
+  .paper > summary { list-style: none; cursor: pointer; padding: 14px 40px 14px 16px; position: relative; }
+  .paper > summary::-webkit-details-marker { display: none; }
+  .paper > summary::after {
+    content: ""; position: absolute; right: 18px; top: 22px; width: 8px; height: 8px;
+    border-right: 2px solid var(--faint); border-bottom: 2px solid var(--faint); transform: rotate(45deg); transition: transform .15s;
+  }
+  .paper[open] > summary::after { transform: rotate(-135deg); top: 26px; }
+  .paper > summary:hover { background: var(--hover); }
+  .paper-title { font-size: 16.5px; font-weight: 650; line-height: 1.4; margin: 0 0 8px; letter-spacing: -.005em; }
+  .meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+  .badge { border-radius: 6px; padding: 0 7px; font-weight: 600; line-height: 1.7; white-space: nowrap; }
+  .badge.cat { background: var(--accent-soft); color: var(--accent); }
+  .badge.type { border: 1px solid var(--border); color: var(--text); font-weight: 500; }
+  .badge.pick { background: var(--pick-soft); color: var(--pick); }
+  .badge.abstract { background: var(--warn-soft); color: var(--warn); font-weight: 500; }
+  button.topic { background: none; border: none; padding: 0 2px; color: var(--muted); font-size: 12.5px; }
+  button.topic::before { content: "#"; color: var(--faint); }
+  button.topic:hover { color: var(--accent); }
+  .meta .spacer { flex: 1; }
+  .meta a { color: var(--muted); text-decoration: none; font-variant-numeric: tabular-nums; }
+  .meta a:hover { color: var(--accent); text-decoration: underline; }
+  .tldr { font-size: 15px; margin-top: 8px; color: var(--text); }
+
+  .body { padding: 2px 16px 16px; border-top: 1px solid var(--border); }
+  .section { margin-top: 14px; padding-left: 12px; border-left: 3px solid var(--tone); }
+  .section-title { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tone); margin-bottom: 2px; }
+  .section[data-group="problem"] { --tone: var(--problem); }
+  .section[data-group="idea"] { --tone: var(--idea); }
+  .section[data-group="proof"] { --tone: var(--proof); }
+  .section[data-group="next"] { --tone: var(--next); }
+  .text { font-size: 15px; overflow-wrap: anywhere; }
+  .text.plain { white-space: pre-wrap; }
+  .text > :first-child { margin-top: 0; }
+  .text > :last-child { margin-bottom: 0; }
+  .text p { margin: 0 0 8px; }
+  .text ul, .text ol { margin: 0 0 8px; padding-left: 22px; }
+  .text li { margin-bottom: 2px; }
+  .text code { background: var(--hover); border-radius: 4px; padding: 0 4px; font-size: .92em; }
+  .text table { border-collapse: collapse; display: block; overflow-x: auto; margin: 0 0 8px; font-size: 14px; }
+  .text th, .text td { border: 1px solid var(--border); padding: 3px 8px; }
+  /* What the model inferred, as opposed to what the paper says. */
+  .inferred { background: var(--warn-soft); color: var(--warn); border-radius: 5px; padding: 0 5px; margin-right: 3px; font-size: .82em; font-weight: 600; white-space: nowrap; }
+
+  @media (max-width: 560px) {
+    main { padding: 12px 12px 60px; }
+    .bar { padding: 8px 12px; }
+    #latest { display: none; }
+    /* One line per filter, scrolled sideways, so the papers stay near the top. */
+    .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Daily AI Papers</h1>
+    <div class="dates">
+      <button id="prev" type="button" aria-label="上一期">←</button>
+      <input id="date" type="date" aria-label="选择日期">
+      <button id="next" type="button" aria-label="下一期">→</button>
+      <button id="latest" type="button">最新</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="overview"></div>
+
+  <section class="panel filters" id="filters" hidden>
+    <input class="search" id="search" type="search" placeholder="搜索标题或摘要…" aria-label="搜索标题或摘要">
+    <div class="row" id="row-category"><span class="label">分类</span><div class="chips" id="chips-category"></div></div>
+    <div class="row" id="row-type"><span class="label">类型</span><div class="chips" id="chips-type"></div></div>
+    <div class="row" id="row-tag"><span class="label">主题</span><div class="chips" id="chips-tag"></div></div>
+  </section>
+
+  <div class="status" id="status" hidden>
+    <span class="count" id="count"></span>
+    <button class="link" id="clear" type="button" hidden>清除筛选</button>
+    <select class="control" id="sort" aria-label="排序">
+      <option value="default">默认顺序</option>
+      <option value="upvotes">按点赞数</option>
+      <option value="picks">推荐优先</option>
+    </select>
+    <button class="control" id="toggle" type="button">全部展开</button>
+  </div>
+
+  <div id="content"><p class="notice">加载中…</p></div>
+</main>
+
+<!-- Markdown rendering. If these fail to load, the text is shown as plain text. -->
+<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+<script>
+  // [label, field, group]. A section is shown only if the paper has it:
+  // "Potential Flaw" is from days analyzed before it was split into Weakness and Opportunity.
+  const SECTIONS = [
+    ["Task", "task", "problem"], ["Challenge", "challenge", "problem"],
+    ["Insight", "insight", "idea"], ["Novelty", "novelty", "idea"],
+    ["Evidence", "evidence", "proof"], ["Weakness", "weakness", "proof"],
+    ["Opportunity", "opportunity", "next"], ["Potential Flaw", "potential_flaw", "next"],
+    ["Motivation", "motivation", "idea"],
+  ];
+  const CATEGORIES = ["LLM", "VLM", "Other"];
+  const PAPER_TYPES = ["Method", "Benchmark", "Analysis", "Survey", "System", "Position"];
+  const INFERRED = /(（推断）|\(inferred\))/;
+
+  const state = {
+    dates: [], date: null, papers: [], overview: null, expanded: false,
+    // Filters. null = no filter on that field.
+    query: "", category: null, type: null, tag: null, sort: "default",
+  };
+  const $ = (id) => document.getElementById(id);
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  async function getJSON(path) {
+    const response = await fetch(path, { cache: "no-cache" });
+    if (!response.ok) throw new Error(`${path}: ${response.status}`);
+    return response.json();
+  }
+
+  // Turn each "（推断）" marker into a small badge, so inferences stand out from what the paper says.
+  function markInferred(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const parts = node.nodeValue.split(INFERRED);
+      if (parts.length < 2) continue;
+      const fragment = document.createDocumentFragment();
+      for (const part of parts) {
+        if (part === "（推断）") fragment.append(el("span", "inferred", "推断"));
+        else if (part === "(inferred)") fragment.append(el("span", "inferred", "inferred"));
+        else if (part) fragment.append(part);
+      }
+      node.replaceWith(fragment);
+    }
+  }
+
+  function renderMarkdown(text) {
+    const node = el("div", "text");
+    if (window.marked && window.DOMPurify) {
+      // breaks: a single newline is a line break, as the analyses use it between numbered points.
+      node.innerHTML = DOMPurify.sanitize(marked.parse(text || "", { breaks: true }));
+    } else {
+      node.classList.add("plain");
+      node.textContent = text || "";
+    }
+    markInferred(node);
+    return node;
+  }
+
+  const pickIds = () => new Set((state.overview?.picks || []).map((pick) => pick.id));
+
+  function renderPaper(paper, isPick) {
+    const card = el("details", "paper panel" + (isPick ? " is-pick" : ""));
+    card.id = `paper-${paper.id}`;
+    card.open = state.expanded;
+
+    const summary = el("summary");
+    summary.append(el("div", "paper-title", paper.title));
+
+    const meta = el("div", "meta");
+    if (isPick) meta.append(el("span", "badge pick", "★ 推荐"));
+    meta.append(el("span", "badge cat", paper.category));
+    if (paper.paper_type) meta.append(el("span", "badge type", paper.paper_type));
+    if (paper.source === "abstract") meta.append(el("span", "badge abstract", "仅摘要"));
+    for (const tag of paper.tags || []) {
+      const topic = el("button", "topic", tag);
+      topic.type = "button";
+      topic.title = `只看 ${tag}`;
+      topic.addEventListener("click", (event) => { event.preventDefault(); setFilter("tag", tag); });
+      meta.append(topic);
+    }
+    meta.append(el("span", "spacer"));
+    if (paper.upvotes != null) meta.append(el("span", "", `▲ ${paper.upvotes}`));
+    const link = el("a", "", paper.id);
+    link.href = paper.url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.addEventListener("click", (event) => event.stopPropagation());
+    meta.append(link);
+    summary.append(meta);
+
+    if (paper.tldr) summary.append(el("div", "tldr", paper.tldr));
+    card.append(summary);
+
+    const body = el("div", "body");
+    for (const [label, field, group] of SECTIONS) {
+      if (!paper[field]) continue;
+      const section = el("div", "section");
+      section.dataset.group = group;
+      section.append(el("div", "section-title", label), renderMarkdown(paper[field]));
+      body.append(section);
+    }
+    card.append(body);
+    return card;
+  }
+
+  // One row of filter chips. Picking the chosen chip again clears that filter.
+  function renderChipRow(key, names, count) {
+    const row = $(`row-${key}`);
+    const present = names.filter((name) => count(name) > 0);
+    // Nothing to choose between: a day analyzed before the field existed, or one value only.
+    row.hidden = present.length < 2 && state[key] === null;
+    const chips = $(`chips-${key}`);
+    chips.replaceChildren();
+    for (const name of present) {
+      const chip = el("button", "chip", name);
+      chip.type = "button";
+      chip.append(el("span", "n", String(count(name))));
+      chip.setAttribute("aria-pressed", String(state[key] === name));
+      chip.addEventListener("click", () => setFilter(key, state[key] === name ? null : name));
+      chips.append(chip);
+    }
+  }
+
+  function renderFilters() {
+    const by = (field) => (value) => state.papers.filter((p) => p[field] === value).length;
+    renderChipRow("category", CATEGORIES, by("category"));
+    renderChipRow("type", PAPER_TYPES, by("paper_type"));
+
+    // The tags present that day, most common first.
+    const tagCounts = {};
+    for (const p of state.papers) for (const t of p.tags || []) tagCounts[t] = (tagCounts[t] || 0) + 1;
+    const tags = Object.keys(tagCounts).sort((a, b) => tagCounts[b] - tagCounts[a]);
+    renderChipRow("tag", tags, (t) => tagCounts[t] || 0);
+  }
+
+  const filtering = () => Boolean(state.query || state.category || state.type || state.tag);
+
+  function visiblePapers() {
+    const query = state.query.trim().toLowerCase();
+    const papers = state.papers.filter((p) =>
+      (!state.category || p.category === state.category) &&
+      (!state.type || p.paper_type === state.type) &&
+      (!state.tag || (p.tags || []).includes(state.tag)) &&
+      (!query || `${p.title} ${p.tldr || ""} ${p.id}`.toLowerCase().includes(query)));
+
+    if (state.sort === "upvotes") {
+      papers.sort((a, b) => (b.upvotes ?? -1) - (a.upvotes ?? -1));
+    } else if (state.sort === "picks") {
+      const order = (state.overview?.picks || []).map((pick) => pick.id);
+      const rank = (p) => (order.includes(p.id) ? order.indexOf(p.id) : order.length);
+      papers.sort((a, b) => rank(a) - rank(b));
+    }
+    return papers;
+  }
+
+  function renderPapers() {
+    const papers = visiblePapers();
+    const picks = pickIds();
+    $("count").textContent = filtering() ? `${papers.length} / ${state.papers.length} 篇` : `${state.papers.length} 篇`;
+    $("clear").hidden = !filtering();
+    if (papers.length) {
+      $("content").replaceChildren(...papers.map((paper) => renderPaper(paper, picks.has(paper.id))));
+    } else {
+      $("content").replaceChildren(el("p", "notice", "没有符合条件的论文。"));
+    }
+  }
+
+  function setFilter(key, value) {
+    state[key] = value;
+    renderFilters();
+    renderPapers();
+  }
+
+  function clearFilters() {
+    state.query = "";
+    state.category = state.type = state.tag = null;
+    $("search").value = "";
+    renderFilters();
+    renderPapers();
+  }
+
+  // The day's themes and the papers picked as most worth reading.
+  function renderOverview() {
+    const overview = state.overview;
+    const holder = $("overview");
+    holder.replaceChildren();
+    if (!overview) return;
+    const card = el("section", "panel overview");
+    if (overview.themes) card.append(el("div", "label", "今日主题"), renderMarkdown(overview.themes));
+    const picks = (overview.picks || []).filter((pick) => state.papers.some((p) => p.id === pick.id));
+    if (picks.length) {
+      const list = el("ul", "picks");
+      for (const pick of picks) {
+        const jump = el("button", "pick-card");
+        jump.type = "button";
+        jump.append(
+          el("div", "pick-title", state.papers.find((p) => p.id === pick.id).title),
+          el("div", "pick-reason", pick.reason));
+        jump.addEventListener("click", () => openPaper(pick.id));
+        const item = el("li");
+        item.append(jump);
+        list.append(item);
+      }
+      card.append(el("div", "label", "推荐精读"), list);
+    }
+    if (card.childElementCount) holder.append(card);
+  }
+
+  function openPaper(id) {
+    // The paper may be hidden by a filter: clear the filters first.
+    if (!$(`paper-${id}`)) clearFilters();
+    const card = $(`paper-${id}`);
+    if (!card) return;
+    card.open = true;
+    // Leave room for the sticky header.
+    const top = card.getBoundingClientRect().top + window.scrollY - document.querySelector("header").offsetHeight - 8;
+    window.scrollTo({ top, behavior: "smooth" });
+  }
+
+  function renderToolbar() {
+    const index = state.dates.indexOf(state.date);
+    $("date").value = state.date || "";
+    $("prev").disabled = index <= 0;
+    $("next").disabled = index === -1 || index >= state.dates.length - 1;
+    $("toggle").textContent = state.expanded ? "全部收起" : "全部展开";
+  }
+
+  function showNotice(text, jumpTo) {
+    const notice = el("p", "notice", text);
+    if (jumpTo) {
+      const jump = el("button", "link", `查看 ${jumpTo}`);
+      jump.type = "button";
+      jump.addEventListener("click", () => show(jumpTo));
+      notice.append(" ", jump);
+    }
+    $("overview").replaceChildren();
+    $("filters").hidden = true;
+    $("status").hidden = true;
+    $("content").replaceChildren(notice);
+  }
+
+  // The available date closest to the one asked for.
+  function nearestDate(date) {
+    const target = Date.parse(date);
+    let best = null;
+    for (const d of state.dates) {
+      if (best === null || Math.abs(Date.parse(d) - target) < Math.abs(Date.parse(best) - target)) best = d;
+    }
+    return best;
+  }
+
+  async function show(date) {
+    state.date = date;
+    state.query = "";
+    state.category = state.type = state.tag = null;
+    $("search").value = "";
+    history.replaceState(null, "", `?date=${date}`);
+    renderToolbar();
+
+    if (!state.dates.includes(date)) {
+      state.papers = [];
+      state.overview = null;
+      showNotice(`${date} 没有日报。`, nearestDate(date));
+      return;
+    }
+    try {
+      const day = await getJSON(`data/${date}.json`);
+      state.papers = day.papers;
+      state.overview = day.overview || null;
+      // "Picks first" only means something on a day that has picks.
+      const hasPicks = pickIds().size > 0;
+      $("sort").querySelector('[value="picks"]').hidden = !hasPicks;
+      if (!hasPicks && state.sort === "picks") state.sort = $("sort").value = "default";
+      $("filters").hidden = false;
+      $("status").hidden = false;
+      renderOverview();
+      renderFilters();
+      renderPapers();
+    } catch (error) {
+      showNotice(`加载 ${date} 失败：${error.message}`);
+    }
+  }
+
+  async function init() {
+    try {
+      state.dates = (await getJSON("data/index.json")).dates;
+    } catch (error) {
+      showNotice("还没有任何日报数据。先运行一次 pipeline。");
+      return;
+    }
+    if (!state.dates.length) {
+      showNotice("还没有任何日报数据。先运行一次 pipeline。");
+      return;
+    }
+
+    const latest = state.dates[state.dates.length - 1];
+    $("date").min = state.dates[0];
+    $("date").max = latest;
+
+    $("date").addEventListener("change", (event) => { if (event.target.value) show(event.target.value); });
+    $("prev").addEventListener("click", () => show(state.dates[state.dates.indexOf(state.date) - 1]));
+    $("next").addEventListener("click", () => show(state.dates[state.dates.indexOf(state.date) + 1]));
+    $("latest").addEventListener("click", () => show(latest));
+    $("search").addEventListener("input", (event) => { state.query = event.target.value; renderPapers(); });
+    $("sort").addEventListener("change", (event) => { state.sort = event.target.value; renderPapers(); });
+    $("clear").addEventListener("click", clearFilters);
+    $("toggle").addEventListener("click", () => {
+      state.expanded = !state.expanded;
+      renderToolbar();
+      document.querySelectorAll("details.paper").forEach((card) => { card.open = state.expanded; });
+    });
+
+    const asked = new URLSearchParams(location.search).get("date");
+    show(/^\d{4}-\d{2}-\d{2}$/.test(asked || "") ? asked : latest);
+  }
+
+  init();
+</script>
+</body>
+</html>
