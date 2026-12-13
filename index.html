@@ -10,7 +10,7 @@
     --border: #e2e5ea; --hover: #f0f2f5;
     --accent: #2f5fd0; --accent-soft: #e9effc;
     /* One hue per group of sections: the problem, the idea, the test of it, what comes next. */
-    --problem: #5b6472; --idea: #2f5fd0; --proof: #18794e; --next: #7a4fc4;
+    --problem: #5b6472; --idea: #2f5fd0; --proof: #18794e; --next: #7a4fc4; --plain: #b45309;
     --warn: #a15c00; --warn-soft: #fdf1dc;
     --pick: #b4540a; --pick-soft: #fff1e2;
     --shadow: 0 1px 2px rgba(20, 28, 40, .05);
@@ -20,7 +20,7 @@
       --bg: #0e1116; --card: #171b22; --text: #e4e7eb; --muted: #9aa3af; --faint: #6f7884;
       --border: #272d36; --hover: #1e242d;
       --accent: #84a9ff; --accent-soft: #1b2942;
-      --problem: #a3acb8; --idea: #84a9ff; --proof: #58c492; --next: #b697f5;
+      --problem: #a3acb8; --idea: #84a9ff; --proof: #58c492; --next: #b697f5; --plain: #f0b35a;
       --warn: #e7b05c; --warn-soft: #33270f;
       --pick: #f0a765; --pick-soft: #33220f;
       --shadow: none;
@@ -120,6 +120,9 @@
   .section[data-group="idea"] { --tone: var(--idea); }
   .section[data-group="proof"] { --tone: var(--proof); }
   .section[data-group="next"] { --tone: var(--next); }
+  /* The beginner's explanation is read first: set it apart as a tinted box. */
+  .section[data-group="plain"] { --tone: var(--plain); padding: 10px 12px; border-radius: 0 8px 8px 0;
+    background: color-mix(in srgb, var(--plain) 9%, transparent); font-size: 15px; }
   .text { font-size: 15px; overflow-wrap: anywhere; }
   .text.plain { white-space: pre-wrap; }
   .text > :first-child { margin-top: 0; }
@@ -187,6 +190,7 @@
   // [label, field, group]. A section is shown only if the paper has it:
   // "Potential Flaw" is from days analyzed before it was split into Weakness and Opportunity.
   const SECTIONS = [
+    ["In Plain Words", "plain", "plain"],
     ["Intuition", "intuition", "idea"],
     ["Task", "task", "problem"], ["Challenge", "challenge", "problem"],
     ["Insight", "insight", "idea"], ["Novelty", "novelty", "idea"],
